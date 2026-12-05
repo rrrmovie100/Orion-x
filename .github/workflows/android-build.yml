@@ -25,6 +25,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Generate dummy signing config
+        run: |
+          keytool -genkeypair -v -keystore release.keystore \
+            -alias androidkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=OrionX, OU=Dev, O=OrionX, L=City, S=State, C=US"
+          printf 'storeFile=release.keystore\nstorePassword=android\nkeyAlias=androidkey\nkeyPassword=android\n' > keystore.properties
+
       - name: Build debug APK
         run: ./gradlew assembleTermuxDebug
 
@@ -56,6 +64,15 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate dummy signing config
+        working-directory: android
+        run: |
+          keytool -genkeypair -v -keystore release.keystore \
+            -alias androidkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=OrionX, OU=Dev, O=OrionX, L=City, S=State, C=US"
+          printf 'storeFile=release.keystore\nstorePassword=android\nkeyAlias=androidkey\nkeyPassword=android\n' > keystore.properties
 
       - name: Build debug APKs
         working-directory: android
