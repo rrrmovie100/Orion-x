@@ -25,10 +25,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -53,6 +53,19 @@ import io.clawdroid.core.ui.theme.TextPrimary
 import io.clawdroid.core.ui.theme.TextSecondary
 import org.koin.compose.viewmodel.koinViewModel
 
+private fun detectProviderLabel(rawKey: String): String? {
+    val key = rawKey.trim()
+    if (key.isEmpty()) return null
+    return when {
+        key.startsWith("gsk_") -> "Groq (auto endpoint & fast model)"
+        key.startsWith("AIza") -> "Google Gemini (auto default endpoint)"
+        key.startsWith("sk-or-") -> "OpenRouter (auto endpoint)"
+        key.startsWith("sk-ant-") -> "Anthropic Claude (auto endpoint)"
+        key.startsWith("sk-") -> "OpenAI / Compatible API (auto endpoint)"
+        else -> "Custom / Compatible API Key"
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSettingsScreen(
@@ -62,6 +75,9 @@ fun AppSettingsScreen(
     val uiState by viewModel.uiState.collectAsState()
     var apiKeyHidden by remember { mutableStateOf(true) }
     val saveEnabled by remember { derivedStateOf { !uiState.hasErrors && !uiState.saving } }
+    val detectedProvider by remember(uiState.apiKey) {
+        derivedStateOf { detectProviderLabel(uiState.apiKey) }
+    }
 
     Box(
         modifier = Modifier
@@ -117,7 +133,10 @@ fun AppSettingsScreen(
                             ),
                             modifier = Modifier.padding(end = 8.dp),
                         ) {
-                            Text(if (uiState.saving) stringResource(R.string.btn_saving) else stringResource(R.string.btn_save))
+                            Text(
+                                if (uiState.saving) stringResource(R.string.btn_saving)
+                                else stringResource(R.string.btn_save),
+                            )
                         }
                     },
                 )
@@ -139,7 +158,7 @@ fun AppSettingsScreen(
 
                 OutlinedTextField(
                     value = uiState.httpPort,
-                    onValueChange = { viewModel.onHttpPortChange(it) },
+                    onValueChange = { viewModel.onHttpPortChange(it.trim()) },
                     label = { Text(stringResource(R.string.app_settings_port_label), color = TextSecondary) },
                     placeholder = { Text("18790", color = TextSecondary.copy(alpha = 0.5f)) },
                     singleLine = true,
@@ -152,7 +171,7 @@ fun AppSettingsScreen(
 
                 OutlinedTextField(
                     value = uiState.apiKey,
-                    onValueChange = { viewModel.onApiKeyChange(it) },
+                    onValueChange = { viewModel.onApiKeyChange(it.trim()) },
                     label = { Text(stringResource(R.string.app_settings_api_key_label), color = TextSecondary) },
                     singleLine = true,
                     visualTransformation = if (apiKeyHidden) PasswordVisualTransformation() else VisualTransformation.None,
@@ -168,6 +187,14 @@ fun AppSettingsScreen(
                     colors = appSettingsFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                detectedProvider?.let { label ->
+                    Text(
+                        text = "Detected: $label",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NeonCyan,
+                    )
+                }
 
                 uiState.error?.let { error ->
                     Text(
